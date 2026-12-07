@@ -1,5 +1,5 @@
+
 #include <iostream>
-#include <string>
 using namespace std;
 
 class Coach
@@ -18,20 +18,36 @@ public:
 
     void setCoach(int n, int p)
     {
-        if (p > capacity)
+        if (p < 0 || p > capacity)
         {
-            throw "Coach is overcrowded!";
+            throw "Invalid passenger count! Maximum capacity is 100.";
         }
 
         coachNumber = n;
         passengers = p;
     }
 
+    int getPassengers()
+    {
+        return passengers;
+    }
+
     void display()
     {
-        cout << "Coach " << coachNumber
-             << " : " << passengers
-             << "/100 passengers" << endl;
+        int percentage = (passengers * 100) / capacity;
+
+        cout << "    Coach " << coachNumber
+             << " : " << passengers << "/" << capacity
+             << " passengers (" << percentage << "%)";
+
+        if (percentage < 70)
+            cout << " - Normal";
+        else if (percentage <= 90)
+            cout << " - Filling";
+        else
+            cout << " - Almost Full";
+
+        cout << endl;
     }
 };
 
@@ -43,6 +59,12 @@ class Platform
     Coach coaches[5];
 
 public:
+	
+	
+	int getTrainNumber()
+{
+    return trainNumber;
+}
     Platform()
     {
         platformNumber = 0;
@@ -57,23 +79,19 @@ public:
 
     int isFree()
     {
-        if (trainNumber == 0)
-            return 1;
-        else
-            return 0;
+        return trainNumber == 0;
     }
 
     void allocateTrain(int t, int count, Coach c[])
     {
-        if (trainNumber != 0)
-        {
-            throw "Platform is already allocated!";
-        }
+        if (!isFree())
+            throw "Platform is already occupied!";
 
-        if (count > 5 || count <= 0)
-        {
-            throw "Invalid coach count! Maximum 5 coaches allowed.";
-        }
+        if (t <= 0)
+            throw "Invalid train number!";
+
+        if (count <= 0 || count > 5)
+            throw "Invalid coach count!";
 
         trainNumber = t;
         coachCount = count;
@@ -86,38 +104,48 @@ public:
 
     void departTrain()
     {
-        if (trainNumber == 0)
-        {
+        if (isFree())
             throw "No train is present on this platform!";
-        }
 
         trainNumber = 0;
         coachCount = 0;
     }
 
+    int getTotalPassengers()
+    {
+        int total = 0;
+
+        for (int i = 0; i < coachCount; i++)
+        {
+            total += coaches[i].getPassengers();
+        }
+
+        return total;
+    }
+
     void displayStatus()
     {
-        cout << "\nPlatform " << platformNumber << " : ";
+        cout << "\n-----------------------------------\n";
+        cout << "Platform Number: " << platformNumber << endl;
 
-        if (trainNumber == 0)
+        if (isFree())
         {
-            cout << "FREE" << endl;
+            cout << "Status: FREE" << endl;
         }
         else
         {
+            cout << "Status: OCCUPIED" << endl;
             cout << "Train Number: " << trainNumber << endl;
+            cout << "Total Coaches: " << coachCount << endl;
 
             for (int i = 0; i < coachCount; i++)
             {
-                cout << "   ";
                 coaches[i].display();
             }
-        }
-    }
 
-    int getPlatformNumber()
-    {
-        return platformNumber;
+            cout << "Total Passengers: "
+                 << getTotalPassengers() << endl;
+        }
     }
 };
 
@@ -137,108 +165,151 @@ public:
 
     void trainArrival()
     {
-        int trainNumber, count;
+        int p, trainNumber, count;
         Coach c[5];
-
-        cout << "\nEnter Train Number: ";
-        cin >> trainNumber;
-
-        cout << "Enter Number of Coaches (Maximum 5): ";
-        cin >> count;
-
-        if (count <= 0 || count > 5)
-        {
-            throw "Invalid coach count!";
-        }
-
-        for (int i = 0; i < count; i++)
-        {
-            int passengers;
-
-            cout << "Enter passengers in Coach " << i + 1 << ": ";
-            cin >> passengers;
-
-            c[i].setCoach(i + 1, passengers);
-        }
-
-        int allocated = 0;
-
-        for (int i = 0; i < 3; i++)
-        {
-            if (platforms[i].isFree())
-            {
-                platforms[i].allocateTrain(trainNumber, count, c);
-
-                cout << "\nTrain " << trainNumber
-                     << " allocated to Platform "
-                     << i + 1 << endl;
-
-                totalTrainsHandled++;
-                allocated = 1;
-                break;
-            }
-        }
-
-        if (allocated == 0)
-        {
-            throw "No platform is available!";
-        }
-    }
-
-    void trainDeparture()
-    {
-        int p;
 
         cout << "\nEnter Platform Number (1-3): ";
         cin >> p;
 
         if (p < 1 || p > 3)
-        {
             throw "Invalid platform number!";
+
+        if (!platforms[p - 1].isFree())
+            throw "Selected platform is already occupied!";
+
+        cout << "Enter Train Number: ";
+        cin >> trainNumber;
+
+        if (trainNumber <= 0)
+            throw "Invalid train number!";
+
+        cout << "Enter Number of Coaches (1-5): ";
+        cin >> count;
+
+        if (count < 1 || count > 5)
+            throw "Invalid coach count!";
+
+        for (int i = 0; i < count; i++)
+        {
+            int passengers;
+
+            cout << "Enter passengers in Coach "
+                 << i + 1 << " (0-100): ";
+
+            cin >> passengers;
+
+            c[i].setCoach(i + 1, passengers);
         }
 
-        platforms[p - 1].departTrain();
+        platforms[p - 1].allocateTrain(trainNumber, count, c);
 
-        cout << "\nTrain departed successfully from Platform "
-             << p << endl;
+        totalTrainsHandled++;
+
+        cout << "\nTrain " << trainNumber
+             << " successfully allocated to Platform "
+             << p << "!" << endl;
     }
+
+    
+void trainDeparture()
+{
+    int p;
+
+    cout << "\n========== TRAIN DEPARTURE ==========\n";
+    cout << "\nCurrently Occupied Platforms:\n";
+
+    int found = 0;
+
+    for (int i = 0; i < 3; i++)
+    {
+        if (!platforms[i].isFree())
+        {
+            cout << "Platform " << i + 1
+                 << " - Train Number: "
+                 << platforms[i].getTrainNumber() << endl;
+
+            found = 1;
+        }
+    }
+
+    if (found == 0)
+    {
+        cout << "\nNo trains are currently available for departure!\n";
+        return;
+    }
+
+    cout << "\nSelect Platform Number for Departure (1-3): ";
+    cin >> p;
+
+    if (p < 1 || p > 3)
+        throw "Invalid platform number!";
+
+    if (platforms[p - 1].isFree())
+        throw "No train is present on the selected platform!";
+
+    int train = platforms[p - 1].getTrainNumber();
+
+    platforms[p - 1].departTrain();
+
+    cout << "\nTrain " << train
+         << " successfully departed from Platform "
+         << p << "!\n";
+}
 
     void displayBoard()
     {
-        cout << "\n========== RAILWAY PLATFORM BOARD ==========\n";
+        int freePlatforms = 0;
+        int occupiedPlatforms = 0;
+        int totalPassengers = 0;
+
+        cout << "\n========================================\n";
+        cout << "       RAILWAY PLATFORM BOARD\n";
+        cout << "========================================\n";
 
         for (int i = 0; i < 3; i++)
         {
             platforms[i].displayStatus();
+
+            if (platforms[i].isFree())
+                freePlatforms++;
+            else
+                occupiedPlatforms++;
+
+            totalPassengers += platforms[i].getTotalPassengers();
         }
 
-        cout << "\nTotal Trains Handled: "
-             << totalTrainsHandled << endl;
-
-        cout << "============================================\n";
+        cout << "\n========== STATION SUMMARY ==========\n";
+        cout << "Total Platforms: 3";
+        cout << "\nOccupied Platforms: " << occupiedPlatforms;
+        cout << "\nFree Platforms: " << freePlatforms;
+        cout << "\nCurrent Passengers: " << totalPassengers;
+        cout << "\nTotal Trains Handled: " << totalTrainsHandled;
+        cout << "\n=====================================\n";
     }
 };
 
 int Station::totalTrainsHandled = 0;
 
+
 int main()
 {
     Station s;
     int choice;
-    int events = 0;
 
-    cout << "=====================================\n";
-    cout << " RAILWAY PLATFORM OCCUPANCY TRACKER\n";
-    cout << "=====================================\n";
+    cout << "\n========================================";
+    cout << "\n RAILWAY PLATFORM OCCUPANCY & COACH TRACKER";
+    cout << "\n========================================";
 
-    while (events < 6)
+    while (true)
     {
+        cout << "\n\n--------------- MAIN MENU ---------------";
         cout << "\n1. Train Arrival";
         cout << "\n2. Train Departure";
         cout << "\n3. Display Platform Board";
         cout << "\n4. Exit";
+        cout << "\n-----------------------------------------";
 
-        cout << "\n\nEnter Your Choice: ";
+        cout << "\nEnter Your Choice: ";
         cin >> choice;
 
         try
@@ -246,12 +317,12 @@ int main()
             if (choice == 1)
             {
                 s.trainArrival();
-                events++;
+                s.displayBoard();
             }
             else if (choice == 2)
             {
                 s.trainDeparture();
-                events++;
+                s.displayBoard();
             }
             else if (choice == 3)
             {
@@ -259,29 +330,20 @@ int main()
             }
             else if (choice == 4)
             {
+                cout << "\nThank You for Using Railway Tracker!\n";
                 break;
             }
             else
             {
-                cout << "\nInvalid Choice!";
+                cout << "\nInvalid Choice! Try Again.";
             }
         }
         catch (const char *msg)
         {
             cout << "\nERROR: " << msg << endl;
         }
-
-        s.displayBoard();
-
-        if (events == 6)
-        {
-            cout << "\nSix events completed!";
-            cout << "\nFinal Railway Station Status:\n";
-            s.displayBoard();
-        }
     }
-
-    cout << "\nThank You for Using Railway Tracker!\n";
 
     return 0;
 }
+
